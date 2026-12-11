@@ -41,7 +41,7 @@ return {
   popup = {
     updateNeeded = "Update nötig: Diese Version läuft nicht mit diesem Flight Bag.",
     noConfig = "Noch keine Einstellungsdatei",
-    damaged = "Einstellungsdatei beschädigt ({detail}).",
+    damaged = "Einstellungsdatei beschädigt.",
     offInWingman = "Für dieses Modell in Wingman deaktiviert", notUsed = "Von diesem Modell nicht genutzt",
     files = "Dateien", create = "Anlegen", reset = "Neu anlegen",
     resetAsk = "Die beschädigte Einstellungsdatei durch eine neue ersetzen? Ihr Inhalt geht verloren.",
@@ -59,7 +59,7 @@ return {
     none = "Keine",
     ownGlobal = "Global",
     ownList = "{mods} ({own})",
-    ownHint = "Global: wie unter Anzeige eingestellt ({v}). Oder eine Wahl nur für dieses Modell.",
+    ownHint = "Stil nur für dieses Modell (Global ist {v} unter Anzeige)",
   },
 
   ui = {
@@ -135,7 +135,7 @@ return {
     logSensorsSome = "Log-Sensoren: {found} von {total} gefunden",
     logSensorsAll = "Log-Sensoren: alle {total} gefunden",
     discoverHelp = 'Öffne Model > Telemetry und wähle "Discover new sensors", während die Apps laufen.',
-    logHint = "Wann der Sender das Log schreibt: solange scharf oder immer",
+    logHint = "Wann der Sender das Log schreibt",
     armSwitchHint = "Schalterstellung, die das Modell scharf schaltet, solange läuft das Log",
     intervalHint = "Abstand zwischen zwei Zeilen im Log",
     chooseArmFirst = "Wähle zuerst den Arm-Schalter.",

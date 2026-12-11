@@ -47,7 +47,7 @@ return {
   popup = {
     updateNeeded = "Update needed: this version does not work with this Flight Bag.",
     noConfig = "No settings file yet",
-    damaged = "Settings file damaged ({detail}).",
+    damaged = "Settings file damaged.",
     offInWingman = "Off for this model in Wingman", notUsed = "Not used on this model",
     files = "Files", create = "Create", reset = "Recreate",
     resetAsk = "Replace the damaged settings file with a new one? Its content is lost.",
@@ -66,7 +66,7 @@ return {
     none = "None",
     ownGlobal = "Global",
     ownList = "{mods} ({own})",
-    ownHint = "Global: as set under Display ({v}). Or a choice only for this model.",
+    ownHint = "Style for this model only (Global is {v} under Display)",
   },
 
   -- Flight Bag's own pages on the radio (internal ids)
@@ -147,7 +147,7 @@ return {
     logSensorsSome = "Log sensors: {found} of {total} found",
     logSensorsAll = "Log sensors: all {total} found",
     discoverHelp = "Open Model > Telemetry and select Discover new sensors while the apps run.",
-    logHint = "When the radio writes the log: while armed or all the time",
+    logHint = "When the radio writes the log",
     armSwitchHint = "Switch position that arms the model, the log runs while it is on",
     intervalHint = "Time between two rows of the log",
     chooseArmFirst = "Choose the arm switch first.",

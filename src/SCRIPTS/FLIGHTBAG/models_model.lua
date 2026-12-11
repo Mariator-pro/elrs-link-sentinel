@@ -117,19 +117,20 @@ return function(ctx)
   -- List
   -- ---------------------------------------------------------------------------
 
-  -- Configured model keys (in any app), active model first, then alphabetically;
-  -- the active model; true when the active model can be added.
+  -- Configured model keys (in any app), active model first, then by the name
+  -- shown (file name on a tie); the active model; true when the active model can be added.
   function M.list()
     local active = lib.activeModel()
-    local keys, seen = {}, {}
+    local keys, seen, name = {}, {}, {}
     for _, c in ipairs({ cfg, wcfg }) do
       for k in pairs(c and c.models or {}) do
-        if not seen[k] then seen[k] = true; keys[#keys + 1] = k end
+        if not seen[k] then seen[k] = true; keys[#keys + 1] = k; name[k] = string.lower(lib.modelName(k)) end
       end
     end
     table.sort(keys, function(a, b)
       if a == active then return true end
       if b == active then return false end
+      if name[a] ~= name[b] then return name[a] < name[b] end
       return string.lower(a) < string.lower(b)
     end)
     return keys, active, active ~= nil and not known(active)

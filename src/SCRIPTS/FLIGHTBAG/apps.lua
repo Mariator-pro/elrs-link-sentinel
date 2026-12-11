@@ -320,6 +320,7 @@ function A.load(app)
   if type(core) == "table" and type(mk) == "function" then ok, man = pcall(mk, core, A.lang) end
   if not ok or type(man) ~= "table" then
     app.loadError = true
+    app.warn = true   -- the sign leads to the popup's "Update needed"
     return false
   end
   app.core, app.man = core, man
@@ -416,7 +417,7 @@ function A.popupLines(app)
   elseif app.noConfig then
     add(A.t("popup", "noConfig"), true)
   elseif app.err then
-    add(A.t("popup", "damaged", { detail = tostring(app.err) }), true)
+    add(A.t("popup", "damaged"), true)
   elseif app.setupErrs then
     for _, e in ipairs(app.setupErrs) do add(e, true) end
   end
