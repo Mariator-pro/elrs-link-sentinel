@@ -58,7 +58,7 @@ local FILES = { warnings = "settings.lua", alerts = "settings.lua", batteries = 
 local apps  = {}   -- see A.scan
 local menu  = {}   -- A.PAGES entries with at least one usable app
 local cursor = 1   -- menu rows, then apps, then Exit
-local page         -- open page: { draw(), handle(e) -> true to close }
+local page         -- open page: { draw(), handle(e) -> true to close, live() -> true to draw every frame (optional) }
 local pop          -- open app popup: { app, cursor, buttons }
 
 local function openPage(p)
@@ -132,7 +132,7 @@ local function drawPopup()
     local parts = lcd.sizeText(l[1], flags) > w - 2 * PAD and ui.wrapText(l[1], w - 2 * PAD, flags) or { l[1] }
     for _, part in ipairs(parts) do lines[#lines + 1] = { part, l[2], i == 1 } end
   end
-  local _, th = lcd.sizeText("Mg")
+  local th = ui.TH
   local btnH = th + 4
   -- Buttons wrap into rows that fit the box.
   local rows, x = { {} }, 0
@@ -182,7 +182,7 @@ local SCALE = (LCD_H < 320) and 50 or 75
 local strip = {}      -- per app: { x, y, w, h } for touch, set by draw
 local exitBox         -- Exit button box, set by draw
 
-local function smallH() local _, h = lcd.sizeText("Mg", SMLSIZE); return h end
+local function smallH() return ui.SH end
 local function iconS() return math.floor(ICON * SCALE / 100) end
 local FOCUS_PAD = 6   -- focus margin around the selected icon
 -- Gap of PAD to both separators, the focus margin around the icon, two text lines.
@@ -190,7 +190,7 @@ local function stripH() return iconS() + 2 * smallH() + 2 * FOCUS_PAD + 2 * ui.P
 local function stripTop() return ui.barTopY() - stripH() end
 -- The last row only needs its text height (plus a small gap), not a full pitch.
 local function menuRows()
-  local _, th = lcd.sizeText("Mg", BOLD)
+  local th = ui.BH
   return math.max(1, math.floor((stripTop() - ui.bodyY(1) - th - 4) / ui.LINE) + 1)
 end
 local function appIndex(i) return #menu + i end
@@ -329,6 +329,15 @@ local function init()
   cursor = 1
 end
 
+-- What the screen showed when last drawn (the picture stays until drawn again).
+local drawn, shownPage, shownPop, shownDialog, shownPicker
+
+local function pageLive()
+  if not (page and page.live) then return false end
+  local ok, live = pcall(page.live)
+  return ok and live == true
+end
+
 local function run(event, touchState)
   ui.measure()
   event = event or 0
@@ -352,6 +361,14 @@ local function run(event, touchState)
     if pick and activate(pick) == 1 then return 1 end
   end
 
+  -- Draw only after an event, when a page, popup or dialog came or went (a
+  -- page may close in an idle frame) or while the page shows live values;
+  -- otherwise the last picture stays.
+  if event == 0 and drawn and page == shownPage and pop == shownPop
+     and ui.dialog == shownDialog and ui.picker == shownPicker and not pageLive() then
+    return 0
+  end
+
   lcd.clear()
   if page then
     local ok, err = pcall(page.draw)
@@ -361,6 +378,7 @@ local function run(event, touchState)
   end
   if pop then drawPopup() end
   ui.drawOverlay()
+  drawn, shownPage, shownPop, shownDialog, shownPicker = true, page, pop, ui.dialog, ui.picker
   return 0
 end
 

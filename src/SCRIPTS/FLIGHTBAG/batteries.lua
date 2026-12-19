@@ -146,7 +146,7 @@ return function(ctx)
     local active = string.find(s, ch, 1, true) or 1
     local top, bottom = ui.bodyY(2) - 2, LCD_H - ui.PAD
     lcd.drawFilledRectangle(ui.PAD, top, LCD_W - 2 * ui.PAD, bottom - top, COLOR_THEME_SECONDARY3)
-    local _, th = lcd.sizeText("Mg")
+    local th = ui.TH
     local half  = math.floor(th / 2)
     local cx, cy = math.floor(LCD_W / 2), math.floor((top + bottom) / 2)
     local r  = math.floor((bottom - top) / 2) - half - 6
@@ -432,7 +432,7 @@ return function(ctx)
         if dived and S.packSub == sub then f = f + INVERS + ((S.packEdit == sub) and BLINK or 0) end
         lcd.drawText(x, y, text, f)
       end
-      local _, lh = lcd.sizeText("Mg")
+      local lh = ui.TH
       ui.drawRightArrow(PK.id, y + math.floor((lh - ui.ARROW_W) / 2), C)
       lcd.drawText(PK.id + ui.ARROW_W + ui.ARROW_GAP, y, "#" .. p.label,
                    C + ((S.packsCursor == i and not dived) and INVERS or 0))

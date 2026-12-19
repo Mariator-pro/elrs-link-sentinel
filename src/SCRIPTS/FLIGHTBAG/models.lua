@@ -268,7 +268,7 @@ return function(ctx)
 
   -- Help for the focused row, wrapped to the page width, above the button bar.
   local function drawHelp(text)
-    local _, smH = lcd.sizeText("Mg", SMLSIZE)
+    local smH = ui.SH
     local pitch = smH + 4
     local desc = ui.wrapText(text, LCD_W - 2 * ui.COL1 - smH - 4, SMLSIZE)
     local dy = ui.barTopY() - #desc * pitch - 4
@@ -281,7 +281,7 @@ return function(ctx)
 
   function Screen.drawSensors()
     ui.drawHeader(t("titleSensors", { name = M.name(M.model.filename) }))
-    local _, smH = lcd.sizeText("Mg", SMLSIZE)
+    local smH = ui.SH
     local pitch  = smH + 4
     local y = ui.bodyY(1)
     for i, f in ipairs(SENSOR_FIELDS) do
@@ -467,6 +467,10 @@ return function(ctx)
     elseif S.screen == "logs" then Screen.drawLogs()
     else Screen.drawList() end
   end
+
+  -- True while the page must be drawn every frame: the SD logs screen shows
+  -- which log sensors exist, and they may appear while it is open.
+  function P.live() return S.screen == "logs" end
 
   -- Returns true to close the page.
   function P.handle(e)

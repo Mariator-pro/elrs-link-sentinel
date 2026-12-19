@@ -54,12 +54,21 @@ local function loadLang(code)
   return ok and type(t) == "table" and t or {}
 end
 
+-- t[a][b][c][d], the keys up to the first nil; no table per call (texts are
+-- looked up every frame).
 local function dig(t, a, b, c, d)
-  for _, k in ipairs({ a, b, c, d }) do
-    if type(t) ~= "table" then return nil end
-    t = t[k]
-  end
-  return t
+  if a == nil then return t end
+  if type(t) ~= "table" then return nil end
+  t = t[a]
+  if b == nil then return t end
+  if type(t) ~= "table" then return nil end
+  t = t[b]
+  if c == nil then return t end
+  if type(t) ~= "table" then return nil end
+  t = t[c]
+  if d == nil then return t end
+  if type(t) ~= "table" then return nil end
+  return t[d]
 end
 
 -- The text at area, id (and part, key), or nil.

@@ -65,7 +65,7 @@ return function(ctx)
     local rows = M.rows
     ui.drawHeader(lib.t("titles", ctx.id))
     local LINE = ui.LINE
-    local _, sh = lcd.sizeText("Mg", SMLSIZE)
+    local sh = ui.SH
     local hint  = M.hintOf(current())
     local bottom = ui.barTopY() - (hint and (sh + 8) or 0)
     local top0   = ui.bodyY(1)

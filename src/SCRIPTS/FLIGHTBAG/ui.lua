@@ -37,12 +37,22 @@ U.COL1 = U.PAD * 2                    -- label / entry column
 U.COL2 = math.floor(LCD_W * 0.42)     -- value column of two-column rows
 local PAD = U.PAD
 
+-- Text heights (normal, BOLD, SMLSIZE), measured once with the row pitch so
+-- the drawing does not ask the font every frame; fallbacks until then (an
+-- invalid measurement is tried again next frame).
+U.TH = U.LINE - 8
+U.BH, U.SH = U.TH, U.TH
+
 function U.measure()
   if U.measured then return end
   local _, fh = lcd.sizeText("Mg")
   local _, bh = lcd.sizeText("Mg", BOLD)
-  if fh and fh > 0 then U.LINE = math.max(U.LINE, fh + 8, (bh or 0) + 4) end
-  U.measured = true
+  local _, sh = lcd.sizeText("Mg", SMLSIZE)
+  if fh and fh > 0 then
+    U.LINE = math.max(U.LINE, fh + 8, (bh or 0) + 4)
+    U.TH, U.BH, U.SH = fh, bh or fh, sh or fh
+    U.measured = true
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -73,7 +83,7 @@ function U.headerH() return U.LINE + PAD end
 function U.drawHeader(title)
   local h = U.headerH()
   lcd.drawFilledRectangle(0, 0, LCD_W, h, COLOR_THEME_SECONDARY1)
-  local _, th = lcd.sizeText("Mg", BOLD)
+  local th = U.BH
   lcd.drawText(PAD, math.floor((h - th) / 2), title, COLOR_THEME_PRIMARY2 + BOLD)
 end
 
@@ -106,14 +116,14 @@ end
 
 -- Popup arrow at (x, y), centred on the row; returns where the value text starts.
 function U.drawArrowBefore(x, y, color)
-  local _, th = lcd.sizeText("Mg")
+  local th = U.TH
   U.drawDownArrow(x, y + math.floor((th - ARROW_H) / 2), color)
   return x + U.ARROW_W + U.ARROW_GAP
 end
 
 -- Small filled "i" badge sized to SMLSIZE; returns the x where text should start.
 function U.drawInfoBadge(x, y)
-  local _, sh = lcd.sizeText("Mg", SMLSIZE)
+  local sh = U.SH
   local r     = math.floor(sh / 2)
   lcd.drawFilledCircle(x + r, y + r, r, COLOR_THEME_FOCUS)
   local iw = lcd.sizeText("i", SMLSIZE)
@@ -151,7 +161,7 @@ U.BTN_PADX = 6
 -- Y of the separator above the bottom button bar (also the bottom of the
 -- scrolling content); the buttons sit BTN_GAP below it and above the edge.
 function U.barTopY()
-  local _, th = lcd.sizeText("Mg")
+  local th = U.TH
   return LCD_H - (th + 4) - 2 * U.BTN_GAP
 end
 
@@ -178,7 +188,7 @@ end
 -- One button at (x, y): outlined, filled with the accent colour when focused,
 -- greyed and struck through when disabled. Returns its width.
 function U.drawButton(x, y, label, focused, disabled)
-  local _, th = lcd.sizeText("Mg")
+  local th = U.TH
   local w     = lcd.sizeText(label) + 2 * U.BTN_PADX
   if disabled then
     lcd.drawRectangle(x, y, w, th + 4, focused and COLOR_THEME_FOCUS or COLOR_THEME_DISABLED)
@@ -200,7 +210,7 @@ end
 function U.drawButtonBar(labels, firstItem, cursor)
   local sepY = U.barTopY()
   local btnY = sepY + U.BTN_GAP
-  local _, th = lcd.sizeText("Mg")
+  local th = U.TH
   lcd.drawFilledRectangle(PAD, sepY, LCD_W - 2 * PAD, 1, COLOR_THEME_PRIMARY3)
   local x, boxes = PAD, {}
   for i, label in ipairs(labels) do
@@ -229,7 +239,7 @@ end
 
 -- One-line hint with the info badge, pinned just above the button bar.
 function U.drawHint(text)
-  local _, sh = lcd.sizeText("Mg", SMLSIZE)
+  local sh = U.SH
   local y = U.barTopY() - sh - 4
   lcd.drawText(U.drawInfoBadge(U.COL1, y), y, text, COLOR_THEME_PRIMARY1 + SMLSIZE)
 end
@@ -356,7 +366,7 @@ function U.openPicker(title, labels, sel, onPick)
 end
 
 local function pickerRows()
-  local _, hh  = lcd.sizeText("Mg", BOLD)
+  local hh  = U.BH
   local maxFit = math.floor((LCD_H - 2 * U.LINE - hh - 2 * PAD) / U.LINE)
   return math.max(1, math.min(PICK_ROWS, #U.picker.labels, maxFit))
 end
@@ -366,8 +376,8 @@ local function drawPicker()
   local LINE  = U.LINE
   local n     = #p.labels
   local rows  = pickerRows()
-  local _, th = lcd.sizeText("Mg")
-  local _, hh = lcd.sizeText("Mg", BOLD)
+  local th = U.TH
+  local hh = U.BH
   local headH = hh + 6
   local w     = math.floor(LCD_W * 0.58)
   local h     = headH + rows * LINE + 4
