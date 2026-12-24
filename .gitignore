@@ -1,8 +1,6 @@
-# Lua compiled files
-*.luac
-
 # macOS
 .DS_Store
+._*
 .AppleDouble
 .LSOverride
 
@@ -11,32 +9,47 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
-# Editor / IDE
+# Editors
 .vscode/
 .idea/
 *.swp
 *.swo
 *~
 
-# Secrets
+# Logs
+*.log
+
+# Secrets: they belong in the password manager
 .env
 .env.local
 .env.*.local
 *.pem
 *.key
 secrets.json
+
+# Claude Code: settings and project skills stay local
+.claude/
+
+# Control screenshots, regenerated any time
+tools/shots/
+
+# Third-party templates (list in context/references/README.md)
+context/references/*
+!context/references/README.md
+
+# Python bytecode, written when a script is imported
+__pycache__/
+
+# Project type: build output, dependencies, runtime data
+
+# EdgeTX
+*.luac
+src/MODELS/
+src/RADIO/
+src/LOGS/
+
+# Runtime files the scripts write on the radio
+src/SCRIPTS/*/config.lua
+
+# Python virtual environment
 .venv/
-
-# Edgetx simulator
-src/MODELS
-src/RADIO
-
-# Runtime data
-config.lua
-
-# Claude Code: personal settings stay local
-.claude/settings.local.json
-.claude/*.lock
-
-# Third-party code kept only as a reference (see context/references.md)
-context/references/

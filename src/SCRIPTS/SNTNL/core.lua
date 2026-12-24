@@ -28,8 +28,8 @@
 local M = {}
 -- Single source of the version: the settings tool reads VERSION, API and
 -- CONFIG_PATH as text from the head of this file (keep them near the top).
-M.VERSION = "3.3.2"
-M.API     = { 1, 2 }
+M.VERSION = "3.3.3"
+M.API     = { 1, 3 }
 M.CONFIG_PATH = "/SCRIPTS/SNTNL/config.lua"
 -- API is the interface version for scripts that load this core: { breaking, additive }.
 -- Adding an exported function or field bumps the second number; changing or
@@ -283,7 +283,9 @@ end
 
 -- io.open "w" does NOT truncate on some EdgeTX/SD builds, so a shorter write
 -- would leave the old tail behind -- pad with trailing newlines (valid after the
--- table) up to the old length. Pcall-wrapped so a full/read-only SD never raises.
+-- table) up to the old length. Pcall-wrapped so a full/read-only SD never raises;
+-- io.write reports a full card by returning nil and an error, then the old
+-- content goes back.
 local function writeFile(path, content)
   local old = readFile(path)
   if old and #old > #content then
@@ -291,9 +293,17 @@ local function writeFile(path, content)
   end
   local ok, f = pcall(io.open, path, "w")
   if not ok or not f then return false end
-  local wok = pcall(io.write, f, content)
+  local wok, res, err = pcall(io.write, f, content)
   pcall(io.close, f)
-  return wok == true
+  if wok and (res or not err) then return true end
+  if old then
+    ok, f = pcall(io.open, path, "w")
+    if ok and f then
+      pcall(io.write, f, old)
+      pcall(io.close, f)
+    end
+  end
+  return false
 end
 
 -- Returns the normalised config, or nil plus "missing" | "parse" | "schema"
@@ -344,16 +354,31 @@ function M.resetSettings()
   return M.saveConfig(fresh)
 end
 
--- Re-reads the config at most every CONFIG_POLL_MS and applies it when its
+-- Size and time of a file as text, nil when missing or unknown (no fstat).
+local function fileStamp(path)
+  if not fstat then return nil end
+  local ok, st = pcall(fstat, path)
+  local t = ok and type(st) == "table" and st.time
+  if type(t) ~= "table" then return nil end
+  return table.concat({ st.size, t.year, t.mon, t.day, t.hour, t.min, t.sec }, " ")
+end
+
+-- Checks the config at most every CONFIG_POLL_MS and applies it when its
 -- generation changed (or it appeared / went away), so a change made in the
--- settings tool takes effect without a model reload.
+-- settings tool takes effect without a model reload. The file is only read when
+-- its stamp changed, and once more on the next check: FAT times have 2 s steps,
+-- a second save in the same step looks the same. Without a stamp or after a
+-- failed read it is read on every check.
 local CONFIG_POLL_MS = 5000
-local configGen, configPollAt
+local configGen, configPollAt, configStamp, configSettled
 function M.pollConfig(now)
   now = now or getTime() * 10
   if configPollAt and now - configPollAt < CONFIG_POLL_MS then return end
   configPollAt = now
+  local stamp = fileStamp(M.CONFIG_PATH)
+  if stamp and configSettled and stamp == configStamp then return end
   local cfg, kind = M.loadConfig()
+  configSettled, configStamp = cfg ~= nil and stamp == configStamp, stamp
   -- damaged or wrong version: defaults stay in use, but it is a setup error
   M.configDamaged = (kind == "parse" or kind == "schema")
   local gen = cfg and cfg.generation or false
@@ -746,6 +771,16 @@ function M.setupErrors(state)
   return out
 end
 
+-- EdgeTX from 2.11.8 and 2.12.3 on counts the ANT of an ExpressLRS module as 1/2,
+-- older versions as 0/1.
+local function antFromOne()
+  if not getVersion then return false end
+  local _, _, major, minor, rev = getVersion()
+  if major ~= 2 then return (major or 0) > 2 end
+  return minor > 12 or (minor == 12 and rev >= 3) or (minor == 11 and rev >= 8)
+end
+local ANT2 = antFromOne() and 2 or 1   -- raw ANT value of antenna 2
+
 -- ---------------------------------------------------------------------------
 -- Telemetry reading -- the single place that reads ALL sensors raw.
 -- ---------------------------------------------------------------------------
@@ -766,6 +801,7 @@ function M.readSnapshot(state, now)
     fm        = readPresent(has, S, "fm"),   -- string sensor
     rsnr      = readPresent(has, S, "rsnr"), -- uplink SNR in dB, for scripts that load the core
   }
+  if snap.ant then snap.antNum = (snap.ant == ANT2) and 2 or 1 end   -- active antenna, 1 or 2
   -- Link up before AND after the reads: a link that drops in between returns 0
   -- for every sensor (LQ 0 in the extremes, FM 0 reads as disarmed). Right after
   -- the link comes up, RQly and 1RSS can still read 0 although getRSSI is up:

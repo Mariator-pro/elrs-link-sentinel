@@ -247,14 +247,14 @@ end
 -- ---------------------------------------------------------------------------
 local function buildDisplay(ctx, r)
   local snap = r.snapshot
-  local ant  = snap.ant                              -- 0/1, or nil (no ANT sensor)
+  local ant  = snap.antNum or 1                      -- 1/2; 1 without an ANT sensor
   return {
     stage     = r.stage,
     rfmode    = r.modeName or tostring(snap.rfmd),    -- raw number if name unknown
     sensLimit = r.sensLimit,
-    rssActive = (ant == 1) and snap.rss2 or snap.rss1,  -- dBm readout: active antenna
+    rssActive = (ant == 2) and snap.rss2 or snap.rss1,  -- dBm readout: active antenna
     linkRssi  = r.linkRssi,                              -- range bar: governing (stronger) antenna
-    antNum    = (ant == 1) and 2 or 1,
+    antNum    = ant,
     -- both antennas only from a dual-antenna receiver (2RSS 0: single antenna)
     rss1      = (snap.rss2 and snap.rss2 ~= 0) and snap.rss1 or nil,
     rss2      = (snap.rss2 and snap.rss2 ~= 0) and snap.rss2 or nil,
@@ -268,7 +268,7 @@ local function buildDisplay(ctx, r)
 end
 
 -- Anti-flicker smoothing of ctx[key], refresh-paced: +-1%/frame, +-4% when far
--- (>8%). Snaps on the first frame; the caller resets it on link loss.
+-- (>8%). Snaps on the first frame; the caller resets it off the flight page.
 local function smoothRange(ctx, key, target)
   if target == nil then return end
   local cur = ctx[key]
@@ -354,7 +354,7 @@ end
 local TITLE_SIZE_REF = string.rep("M", 8)
 
 local function drawNoLink(ctx)
-  -- Laid out on the whole zone like the sibling widgets' splash tiles: title one
+  -- Laid out on the whole zone: title one
   -- font step below the 8-M anchor, status line plus a third line (the module
   -- line, reserved while still unknown), the block centred vertically.
   local z       = ctx.zone
@@ -365,7 +365,7 @@ local function drawNoLink(ctx)
   local gap, lineGap = sx(4), sx(2)
   local blockH  = sH + lineGap + sH
   local avail   = z.h - 2 * sx(4)
-  local modLine = ctx.modLine
+  local modLine = ctx.state.modLine
   local cx      = math.floor(z.w / 2)
 
   local function drawStatusBlock(sy)
@@ -433,7 +433,7 @@ end
 -- Returns the header-band height it occupies.
 local function drawBrandHeading(z)
   local pad = sx(4)
-  local hh, sq = fontH(SMLSIZE), sx(5)   -- accent square + title as on GPS Homer
+  local hh, sq = fontH(SMLSIZE), sx(5)   -- accent square + title
   lcd.drawFilledRectangle(pad, pad + math.floor((hh - sq) / 2), sq, sq, BRAND)
   local tx = pad + sq + sx(3)
   dtext(tx, pad, "LINK-SENTINEL", BRAND, SMLSIZE)
@@ -477,8 +477,7 @@ end
 -- tick marks the stage 1 threshold (not for an unknown mode). The word is
 -- drawn only when the bar is tall enough for it; on a thin bar the fill colour alone
 -- carries the stage.
--- Lightened end: the stage colour mixed with the track, drawn opaque (the same
--- colour as Flight Wingman's bar, which needs it opaque for its round corners).
+-- Lightened end: the stage colour mixed with the track, drawn opaque.
 local RESERVE_TRACK = 0.6   -- share of the track in the mix
 local STAGE_RGB = { [1] = WARN_RGB, [2] = CRIT_RGB }
 local function reserveColor(stage)
@@ -491,7 +490,7 @@ local function drawRangeBar(x, y, w, barH, d, sc)
   local solidW = (d.range and d.solid) and math.floor(w * math.min(p, math.max(0, d.solid)) / 100) or fillW
   lcd.drawFilledRectangle(x, y, solidW, barH, sc)
   if fillW > solidW then lcd.drawFilledRectangle(x + solidW, y, fillW - solidW, barH, reserveColor(math.min(2, d.stage))) end
-  -- Stage 1 mark, as the tick marks on Lipo Nanny's battery bar
+  -- Stage 1 mark
   local warn = d.range and core.warnPct(d.sensLimit)
   if warn then
     local tickW = math.max(sx(2), 2)
@@ -759,8 +758,8 @@ local function drawMain(W, H, x0, y0, d)
 end
 
 -- ---------------------------------------------------------------------------
--- Preflight and end pages (flight phases PRE and ENDED): the content of Flight
--- Wingman's link column, title, rows and margins as on the main tile.
+-- Preflight and end pages (flight phases PRE and ENDED): title, rows and
+-- margins as on the main tile.
 -- ---------------------------------------------------------------------------
 
 -- Rows evenly spread below the header like MEDIUM (header = row 0, n rows, the
@@ -848,7 +847,7 @@ local function drawPre(W, H, x0, y0, d, state)
     local x   = x0 + textW("RSSI ", SMLSIZE)
     dtext(x0, y, "RSSI ", COLORS.muted, SMLSIZE)
     local dual = d.rss1 and d.rss2 and textW("RSSI -000 / -000 dBm", SMLSIZE) <= txX - sx(6) - x0
-    if dual then   -- the inactive antenna grey, the separator in text colour as on Flight Wingman
+    if dual then   -- the inactive antenna grey, the separator in text colour
       for _, p in ipairs({ { tostring(d.rss1), 1 }, { " / " }, { d.rss2 .. " dBm", 2 } }) do
         local c = not p[2] and COLORS.fg or (d.antNum ~= p[2]) and COLORS.muted or col
         dtext(x, y, p[1], c, SMLSIZE)
@@ -1037,6 +1036,9 @@ local function refresh(ctx, event, touchState)
       return
     end
 
+    -- The flight page always starts at the real value, not at the last flight's.
+    if r.phase ~= "FLIGHT" then ctx.rangeSmoothed, ctx.solidSmoothed = nil, nil end
+
     -- After a flight: the end page until the hold runs out (then NO LINK).
     if r.phase == "ENDED" then
       drawEnded(W, H, x0, y0, { modLine = ctx.state.modLine }, r, ctx.state, r.modeName)
@@ -1046,7 +1048,6 @@ local function refresh(ctx, event, touchState)
     -- A short dropout arrives as the held running result (core), so no_link
     -- means the link is really gone.
     if r.status == "no_link" then
-      ctx.rangeSmoothed, ctx.solidSmoothed = nil, nil   -- next connect snaps fresh
       drawNoLink(ctx)
       return
     end

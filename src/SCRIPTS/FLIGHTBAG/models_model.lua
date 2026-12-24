@@ -333,12 +333,14 @@ return function(ctx)
     return true, wing
   end
 
-  -- Removes the model from both configs; returns which files to write.
+  -- Removes the model from both configs, with the FC modes Wingman stored for it (a new
+  -- model may get the same file name); returns which files to write.
   function M.delete()
     local f = M.model.filename
     local lipo, wing = cfg ~= nil and cfg.models[f] ~= nil, wcfg ~= nil and wcfg.models[f] ~= nil
     if lipo then cfg.models[f] = nil end
     if wing then wcfg.models[f] = nil end
+    if wcfg and wcfg.modes and wcfg.modes[f] then wcfg.modes[f], wing = nil, true end
     return lipo, wing
   end
 

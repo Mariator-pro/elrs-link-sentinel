@@ -1,8 +1,8 @@
-# elrs-link-sentinel
+# Link Sentinel _(elrs-link-sentinel)_
 
-![elrs-link-sentinel: EdgeTX Lua script for early ExpressLRS audible warnings](docs/banner.png)
+![Link Sentinel: EdgeTX Lua script that warns before the ExpressLRS link breaks down](docs/banner.png)
 
-A small EdgeTX project that watches your ExpressLRS link in the background and audibly warns you **before** the connection breaks down. It ships in two interchangeable flavors: a tiny **function script** (audio only) and a **color widget** (the same audio warnings *plus* a live link display).
+EdgeTX Lua script that warns you by voice before your ExpressLRS link breaks down.
 
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](LICENSE)
 [![EdgeTX](https://img.shields.io/badge/EdgeTX-%E2%89%A5%202.11-brightgreen)](https://edgetx.org)
@@ -13,15 +13,17 @@ A small EdgeTX project that watches your ExpressLRS link in the background and a
 
 ---
 
-## 📑 Table of Contents
+## 📚 Table of Contents
 
+- [🎯 What it does](#-what-it-does)
 - [📋 Compatibility](#-compatibility)
-- [🎯 What is it for?](#-what-is-it-for)
-- [🧩 Script variants](#-script-variants)
 - [🧰 Requirements](#-requirements)
-- [📥 Installation](#-installation)
-- [⚙️ Customizing](#️-customizing)
+- [📥 Install](#-install)
+- [✨ Usage](#-usage)
+- [⚙️ Configuration](#️-configuration)
 - [🛠️ Troubleshooting](#️-troubleshooting)
+- [💾 Your data](#-your-data)
+- [📖 More documentation](#-more-documentation)
 - [💡 Credits](#-credits)
 - [🤝 Contributing](#-contributing)
 - [⚠️ Disclaimer](#️-disclaimer)
@@ -29,118 +31,85 @@ A small EdgeTX project that watches your ExpressLRS link in the background and a
 
 ---
 
-## 📋 Compatibility
+## 🎯 What it does
 
-| Component | Minimum Version | Tested On | Test Hardware |
-|-----------|-----------------|-----------|---------------|
-| EdgeTX    | v2.11           | v2.12.4   | Radiomaster TX15, Radiomaster TX16S MK3 |
-| ExpressLRS| v4.0.0          | v4.1.0    | Radiomaster RP1 V2, RP3 V2, RP4TD |
-
-> Flight controllers (Betaflight, INAV, ArduPilot) and the settings they need: see [`docs/compatibility.md`](docs/compatibility.md).
->
-> 🙋 **Help wanted:** INAV and ArduPilot are not tested on real hardware yet. If you fly one of them, a test would help a lot. Any feedback, working or not, is welcome: please [open an issue](../../issues).
-
----
-
-## 🎯 What is it for?
-
-With ELRS, the usable range depends heavily on the selected RF mode (packet rate). Each mode has its own receiver sensitivity limit. If you don't keep a constant eye on a live telemetry screen, you usually only notice a weakening link when it's already too late.
+How far an ExpressLRS link reaches depends on the RF mode (packet rate): each one has its own sensitivity limit. Without watching the telemetry all the time, you usually notice a weak link only when it is too late. Link Sentinel compares the signal with the limit of the mode you fly and speaks up on its own, so you can keep your eyes on the model.
 
 <p align="center">
-  <img src="docs/img/widget-flight.png" width="300" alt="elrs-link-sentinel widget showing the live link display">
+  <img src="docs/img/widget-flight.png" width="340" alt="Flight page: 32 % RANGELIMIT, bar with status and warning mark, RF mode, signal, antenna, link quality, TX power and flight mode">
 </p>
 
-The sentinel reads the receiver's telemetry values (RSSI of both antennas, link quality, current RF mode) and plays two graded warning tones:
+- **Link quality low:** the signal is close to the limit of the current RF mode. Time to turn back.
+- **Link quality critical:** the signal is weak and packets are getting lost. Come back now.
+- **Fits every mode by itself:** change the packet rate and the threshold follows, nothing to set.
+- **Tells you when it cannot warn:** if a required sensor is missing, it plays its own tone instead of staying silent.
+- **Optional announcements** when the link is up, lost in flight or back again.
+- **Shows how much is left:** the widget turns the signal into one number, 100 % is the limit. With dynamic power it also shows what the TX module can still win back.
 
-- **Link quality low** (Stage 1): The antenna(s) are near the current mode's sensitivity limit. *"Time to turn back toward the pilot."*
-- **Link quality critical** (Stage 2): Same condition, plus packets starting to drop (RQly below 42 % by default). *"Come back now."*
-
-If telemetry is lost completely, the sentinel stays silent by default, because EdgeTX itself already raises an alarm in that case. Optional **Link lost**, **Link connected** and **Link recovered** announcements can be switched on in the [settings](#4-settings).
-
-If telemetry is up but the required sensors (`RFMD`, `1RSS`, `RQly`) never show up, it plays a separate **configuration-error tone** so you know it cannot warn you. The tone repeats every 30 seconds until the sensors appear.
-
-Besides the flight view above, the widget shows a page for each other phase of a flight:
+The widget switches pages on its own, no button needed:
 
 <table>
   <tr>
     <td align="center"><img src="docs/img/widget-waiting.png" width="260" alt="Waiting page: no receiver connected"></td>
-    <td align="center"><img src="docs/img/widget-preflight.png" width="260" alt="Preflight page with LQ, RF mode, RSSI, TX power and link status"></td>
-    <td align="center"><img src="docs/img/widget-end.png" width="260" alt="End page with the flight's lowest LQ, highest RANGELIMIT, highest TX power and RF mode"></td>
+    <td align="center"><img src="docs/img/widget-preflight.png" width="260" alt="Preflight page: link quality, RF mode, signal of both antennas, TX power and LINK OK"></td>
+    <td align="center"><img src="docs/img/widget-end.png" width="260" alt="Post-flight page: lowest link quality, highest RANGELIMIT, highest TX power and RF mode"></td>
   </tr>
   <tr>
     <td align="center"><b>Waiting</b><br>no receiver connected</td>
-    <td align="center"><b>Preflight</b><br>link check before take-off</td>
-    <td align="center"><b>End</b><br>the flight's link extremes</td>
+    <td align="center"><b>Preflight</b><br>is the link good to go?</td>
+    <td align="center"><b>Post-flight</b><br>how close it got</td>
   </tr>
 </table>
 
+There are two variants with the same warnings. **Use exactly one of them:**
+
+| | Function script | Widget |
+|---|---|---|
+| Voice warnings and vibration | ✅ | ✅ |
+| Link display | ❌ | ✅ |
+| Warns while another screen is showing | ✅ | ✅ |
+| Radios | all EdgeTX radios | radios with a color display |
+| Settings in Flight Bag | color display only | ✅ |
+
 ---
 
-## 🧩 Script variants
+## 📋 Compatibility
 
-The warning logic lives in a shared core module (`core.lua`). On top of it sit two wrappers, and you install **exactly one** of them:
+| Component  | Minimum Version | Tested On | Test Hardware |
+|------------|-----------------|-----------|---------------|
+| EdgeTX     | v2.11           | v2.12.6   | Radiomaster TX15, Radiomaster TX16S MK3 |
+| ExpressLRS | v4.0.0          | v4.1.0    | Radiomaster RP1 V2, RP3 V2, RP4TD |
 
-<table>
-  <thead>
-    <tr>
-      <th width="24%"></th>
-      <th width="38%">Function script</th>
-      <th width="38%">Widget</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Audible warnings</td>
-      <td>✅</td>
-      <td>✅</td>
-    </tr>
-    <tr>
-      <td>Visual link display</td>
-      <td>❌</td>
-      <td>✅ (range %, RF mode, RSSI, LQ, TX power, FC flight mode, active antenna, ELRS module + firmware)</td>
-    </tr>
-    <tr>
-      <td>Runs in the background</td>
-      <td>✅ (Special Function)</td>
-      <td>✅ (keeps warning even when the screen is not shown)</td>
-    </tr>
-    <tr>
-      <td>Supported radios</td>
-      <td>all EdgeTX radios</td>
-      <td>color-display radios only</td>
-    </tr>
-  </tbody>
-</table>
-
-> ⚠️ **Don't install both at the same time**, or they would play the warning tones twice. The widget fully replaces the function script. For the same reason, place the widget on **one screen only**.
-
-Both variants need `core.lua` on the SD card, because it holds the shared warning logic that keeps audio and display in sync.
+> The warnings come from ExpressLRS alone and need nothing from the flight controller. Tested on real hardware with Betaflight; INAV and ArduPilot were only checked in the source code. The [compatibility page](docs/compatibility.md) lists what works and which settings they need.
+>
+> Do you fly one of them? A short report helps a lot, working or not: please [open an issue](../../issues).
 
 ---
 
 ## 🧰 Requirements
 
-- A radio running EdgeTX 2.11 or newer (color display required for the widget variant)
-- An ExpressLRS receiver running firmware 4.0 or newer with telemetry enabled
-- The following ELRS telemetry sensors must be discovered on the radio (they appear automatically after a telemetry discovery):
-  - **Mandatory:** `RFMD`, `1RSS`, `RQly`
-  - **Dual-antenna receivers:** `2RSS`
-  - **Widget display only (optional):** `ANT`, `TPWR`, `FM` (shown when present). `FM` also tells the widget when the model is armed (switches to the flight view at once, flight values only while armed).
+- A radio running **EdgeTX 2.11 or newer**, with a **color display** for the widget.
+- A receiver running **ExpressLRS 4.0 or newer** with telemetry switched on.
+- The telemetry sensors on the model: power it up, then run **Model Settings → Telemetry → Discover new** once.
+
+| Sensor | Needed for |
+|---|---|
+| `1RSS`, `RQly`, `RFMD` | the warnings (**required**) |
+| `2RSS` | the second antenna, if the receiver has one |
+| `ANT`, `TPWR` | active antenna and TX power on the widget |
+| `FM` | flight mode on the widget, and whether the model is armed. Comes from the flight controller. |
 
 ---
 
-## 📥 Installation
+## 📥 Install
 
 ### 1. Copy the files to the SD card
 
-Take the SD card out of the radio (or connect the radio via USB as mass storage). Just copy everything below 1:1, since it does no harm to have both variants on the card. You then pick which one to use later by **either** activating the widget **or** adding the function script to a Special Function (just not both, see [Script variants](#-script-variants)):
+Copy these folders 1:1 into the root of the SD card. It does no harm to have both variants on the card, you choose one in step 2.
 
 ```
 SCRIPTS/
-├── SNTNL/
-│   ├── core.lua            ← shared logic
-│   ├── manifest.lua        ← Flight Bag settings
-│   └── lang/               ← Flight Bag texts (English, German)
+├── SNTNL/                  ← warning logic and Flight Bag settings
 ├── FUNCTIONS/
 │   └── sntnl.lua           ← function script
 ├── FLIGHTBAG/              ← Flight Bag pages
@@ -152,89 +121,101 @@ WIDGETS/
 SOUNDS/
 └── en/
     └── SCRIPTS/
-        └── SNTNL/          ← all .wav files
+        └── SNTNL/          ← the announcements (.wav)
 ```
 
-All files are available in the matching folders of this repository, so just copy them to the same locations on the SD card. The WAV files always live under `/SOUNDS/en/SCRIPTS/SNTNL/` regardless of the radio's language setting; the script uses an absolute path to play them.
+The sound files always live under `/SOUNDS/en/SCRIPTS/SNTNL/`, no matter which language your radio is set to. Restart the radio afterwards.
 
-### 2a. Set up the function script (Special Function)
+> **Updating from 2.x?** Your settings are kept. Flight Bag removes the old "Link Sentinel" entry from the Tools menu on its first start. If it is still there, delete `/SCRIPTS/TOOLS/SNTNL.lua` and `SNTNL.luac` by hand.
 
-1. Put the SD card back into the radio and switch it on.
-2. Open the **Model Settings** of the desired model and go to the **Special Functions** (also called "SF") page.
-3. Pick a free slot and configure it as follows:
-   - **Switch / Condition:** `On` (the script runs permanently in the background)
-   - **Action:** `Lua Script`
-   - **Value / Script:** `sntnl`
-   - **Repeat:** `On`
-   - **Enable:** `On`
-4. Save the settings.
+### 2. Choose your variant
 
-### 2b. *(Alternative)* Set up the widget
+**Widget** (color display)
 
-1. Put the SD card back into the radio and switch it on.
-2. Open the model's **Telemetry / Display** (widget screens) configuration.
-3. Add a widget to a free zone and pick **Sentinel** from the list.
-4. *(Optional)* Open the widget settings to adjust:
-   - **Theme**: `Dark` / `Light`.
-   - **Transparency**: how much of the radio theme shows through the milky background (light theme only): `0%` opaque, `100%` no overlay.
-   - **Accent**: color of the heading / brand text: `Default` (the classic green), `Theme` (the focus color of your active EdgeTX theme), or `Custom` (pick any color via **AccentColor**).
+1. Open the model's screen settings and add the widget **Sentinel** to a zone. Zones of **half the screen width** suit it best, above all the layout `2×2`. The shorter the zone (`2×3`, `2×4`), the more of the less important rows it leaves out.
+2. *(Optional)* Adjust the look in the widget settings:
+   - **Theme**: `Dark` or `Light`.
+   - **Transparency**: how much of the radio theme shows through (light theme only): `0%` opaque, `100%` no overlay.
+   - **Accent**: color of the headings: `Default` (green), `Theme` (the focus color of your EdgeTX theme) or `Custom` (the color under **AccentColor**).
 
-> 📐 **Recommended screen layouts:** EdgeTX names its widget-screen layouts `columns × rows` (e.g. `2×4` = 2 columns next to each other, 4 rows on top of each other → 8 zones). The Sentinel widget is designed for a **half-width** zone, so it looks best in the layouts with **2 columns**:
->
-> - **2×2**: half width, half height (the quarter-tile). This is the primary use case and shows the full layout with every value.
-> - **2×3**: half width, one third height. Slightly shorter, so the widget automatically switches to a more compact layout.
-> - **2×4**: half width, one quarter height. The shortest supported zone; it falls back to the most compact layout to stay readable.
+**Function script** (any radio)
 
-### 3. Test it
+1. Open **Model Settings → Special Functions** and pick a free slot.
+2. Set the switch to `On`, the action to `Lua Script`, the script to `sntnl`, repeat to `On`, and enable it.
 
-- Bind the model and verify telemetry (RSSI values and RQly must show up on the radio).
-- When you intentionally weaken the link (e.g. move the model away, cover an antenna), the first warning tone should play after about 2 seconds and repeat every 5 seconds.
-- With a very weak link **and** packet loss the sentinel automatically switches to the critical warning tone.
-- If you switched on **Vibration** in Flight Bag, the radio vibrates once for Stage 1 and twice for Stage 2.
-- Each warning switches a dimmed display back on (restarts the backlight timeout).
-- On the widget, the range bar fills towards 100 % and changes color (green → yellow → red) in lockstep with the audio warning. A yellow mark on the bar shows where the first warning starts.
-- With dynamic TX power the widget reads the module's Max Power after connecting. While the module sends below it, the end of the range bar is lighter: that part of the bar goes away once the module sends at full power.
-- Before the flight the widget shows a preflight page (LQ with a bar, mode, RSSI, TX power, link status). Once the link is OK, a countdown beside the status runs 15 s to the flight view; arming switches at once. After the flight (1.5 s without link) an end page shows the flight's lowest LQ, highest RANGELIMIT, highest TX power and the mode for 30 s.
+> ⚠️ Use **one variant only**, put the widget on **one screen only**, and use neither on a model that flies with [Flight Wingman](https://github.com/Mariator-pro/edgetx-flight-wingman), which has Link Sentinel built in. Otherwise every announcement plays twice.
 
-> **Updating from an older version?** Flight Bag removes the old "Link Sentinel" Tools entry on first start. If it still shows up, delete `/SCRIPTS/TOOLS/SNTNL.lua` by hand.
+### 3. Test it on the ground
+
+1. Power the model. The radio must show values for `1RSS` and `RQly`.
+2. Weaken the link: walk away from the model, or cover its antenna. *Link quality low* plays after about 2 seconds and repeats every 5 seconds.
 
 ---
 
-## ⚙️ Customizing
+## ✨ Usage
 
-All settings are made in **Flight Bag**, the settings tool shared by Lipo Nanny, Link Sentinel, GPS Homer and Flight Wingman (**SYS → Tools → Apps → Flight Bag**). Thresholds, sounds, vibration and display options are set there; after **Save** they apply within a few seconds, no restart needed. Every page and row is described in the [Flight Bag guide](https://github.com/Mariator-pro/edgetx-flight-wingman/blob/main/docs/flightbag.md).
+1. **Power the model** and check the link: `LINK OK` means there is enough reserve. The flight page comes when you arm, or after `LINK OK` has shown for 15 s.
+2. **Fly.** Turn back at *link quality low*, come back at once at *link quality critical*.
+3. **Unplug the battery:** the post-flight page shows for 30 s how close the link got to its limit.
+
+With the function script you only hear the warnings. If the telemetry is lost completely, both variants stay silent by default, because EdgeTX announces that itself.
+
+Every page, value and announcement is explained in the [usage guide](docs/usage.md).
+
+---
+
+## ⚙️ Configuration
+
+All settings are made in **Flight Bag**, the settings tool shared by Lipo Nanny, Link Sentinel, GPS Homer and Flight Wingman (**SYS → Tools → Apps → Flight Bag**, on EdgeTX 2.11 **SYS → Tools → Flight Bag**). On a new installation, press **Create** there first. Thresholds, sounds, vibration and the language of Flight Bag are set there; after **Save** they apply within a few seconds, no restart needed. The look of the widget is set in its widget settings. Every page and row is described in the [Flight Bag guide](https://github.com/Mariator-pro/edgetx-flight-wingman/blob/main/docs/flightbag.md).
+
+Flight Bag needs a color display. On other radios the function script runs with the default settings: both warnings on, vibration and the optional announcements off.
 
 ---
 
 ## 🛠️ Troubleshooting
 
-- **Script doesn't show up when picking it for the Special Function:** Check the file name. It must be exactly `sntnl.lua` (max. 6 characters, otherwise EdgeTX hides function scripts).
-- **Widget shows "Core missing / Reinstall Link Sentinel", or the function script errors on load:** `core.lua` is not where it should be. Make sure `/SCRIPTS/SNTNL/core.lua` exists on the SD card, since both variants depend on it.
-- **Widget shows "Configuration error / Please check Tool Flight Bag" (and the config-error tone plays):** One of the mandatory sensors (`RFMD`, `1RSS`, `RQly`) is missing. Open **SYS → Tools → Apps → Flight Bag** and tap the Link Sentinel icon (it carries a warning sign): the popup names the missing sensors, e.g. `Missing sensors: RQly` / `Check sensors config`. Run a telemetry discovery on the radio while the link is up.
-- **Widget shows `FM --` while everything else works:** The flight mode comes from the flight controller's telemetry, not from ExpressLRS. Warnings and the link display are not affected. Enable telemetry on the flight controller (INAV: `feature TELEMETRY`), see [`docs/compatibility.md`](docs/compatibility.md#setup).
-- **No warning tone is ever played:** Make sure the WAV files really sit in `/SOUNDS/en/SCRIPTS/SNTNL/` (the `en/` folder is mandatory even if your radio is set to another language). The quickest check is Flight Bag: on the **Alerts** page dive into **Link quality low** or **Link quality critical** and press **Play**, which confirms the file is found and your radio's volume is up.
-- **Permanent warning / range shows "--" despite good reception:** Your ELRS setup is probably using a mode whose sensitivity limit isn't yet listed in `core.lua`. Please [open an issue](../../issues) so it can be added.
+- **"Configuration error / Please check Tool Flight Bag":** a required sensor is missing or the settings file is damaged. Open Flight Bag and tap the Link Sentinel icon, its popup names the problem.
+- **"Core missing / Reinstall Link Sentinel":** the folder `/SCRIPTS/SNTNL/` is not on the card. Copy the folders again.
+- **Every announcement plays twice:** both variants are active, the widget is on two screens, or Flight Wingman runs on the same model. Keep one.
+- **The warning never stops, although the link is good:** your RF mode has no known limit yet. Please [open an issue](../../issues).
+
+All messages and their fixes: [Troubleshooting](docs/troubleshooting.md).
+
+---
+
+## 💾 Your data
+
+The settings are kept in one file, `/SCRIPTS/SNTNL/config.lua` on the SD card, written by Flight Bag when you save. An update never replaces it. If you add the sensor `LSst` to the model, EdgeTX also writes the warning level into its SD logs. Nothing leaves the radio.
+
+---
+
+## 📖 More documentation
+
+- [Usage guide](docs/usage.md): pages, warnings, announcements and the log sensor.
+- [Compatibility](docs/compatibility.md): flight controllers with the settings they need.
+- [Troubleshooting](docs/troubleshooting.md): every message and its fix.
+- [Flight Bag guide](https://github.com/Mariator-pro/edgetx-flight-wingman/blob/main/docs/flightbag.md): every page and row of the settings tool.
 
 ---
 
 ## 💡 Credits
 
-The idea for this script comes from the RC Video Reviews YouTube video ["Express LRS Link Telemetry • How-to Setup Your Radio Correctly"](https://www.youtube.com/watch?v=sl68I-MoJ9Q).
+The idea for this script comes from the RC Video Reviews video ["Express LRS Link Telemetry • How-to Setup Your Radio Correctly"](https://www.youtube.com/watch?v=sl68I-MoJ9Q).
 
 ---
 
 ## 🤝 Contributing
 
-Found a bug, have an idea for an improvement, or running an ELRS mode that isn't covered yet? Please [open an issue](../../issues) on GitHub. Pull requests are welcome too.
+Found a bug, have an idea for an improvement, or fly an RF mode that is not covered yet? Please [open an issue](../../issues) on GitHub. Pull requests are welcome too. Changes to Flight Bag belong in [edgetx-flight-wingman](https://github.com/Mariator-pro/edgetx-flight-wingman), this project ships a copy.
 
 ---
 
 ## ⚠️ Disclaimer
 
-This project is provided **as is** and is intended as an additional aid only. It does **not** replace careful flying within visual range, your own judgement, or the safety mechanisms of your transmitter and receiver. Always be ready to react manually. Use at your own risk.
+This project is provided **as is** and is meant as an additional aid only. It does **not** replace careful flying within visual range, your own judgement, or the safety mechanisms of your radio and receiver. Always be ready to react yourself. Use at your own risk.
 
 ---
 
 ## 📄 License
 
-Released under the [GNU General Public License v2.0](LICENSE).
+GPL-2.0-only, © Mariator-pro. See [LICENSE](LICENSE).
